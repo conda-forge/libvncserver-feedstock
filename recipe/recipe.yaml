@@ -31,7 +31,7 @@ build:
         -DWITH_OPENSSL=ON
         -DWITH_GNUTLS=OFF
         -DWITH_GCRYPT=OFF
-        -DWITH_SASL=ON
+        -DWITH_SASL=${{ "OFF" if target_platform == "win-arm64" else "ON" }}
         -DWITH_SYSTEMD=OFF
         -DWITH_XCB=OFF
         -DWITH_SDL=OFF
@@ -57,7 +57,9 @@ requirements:
     - libjpeg-turbo
     - libpng
     - openssl
-    - cyrus-sasl
+    # cyrus-sasl has no win-arm64 build.
+    - if: target_platform != "win-arm64"
+      then: cyrus-sasl
   run_exports:
     - ${{ pin_subpackage('libvncserver', upper_bound='x.x') }}
 
@@ -80,14 +82,16 @@ tests:
             - Library/lib/pkgconfig/libvncclient.pc
             - Library/lib/cmake/LibVNCServer/LibVNCServerConfig.cmake
   # CMake builds without SASL rather than failing when it cannot find it.
-  - script:
-      interpreter: brush
-      content:
-        - rg --quiet '^#define LIBVNCSERVER_HAVE_SASL 1' "${LIBRARY_PREFIX:-$PREFIX}/include/rfb/rfbconfig.h"
-    requirements:
-      run:
-        - brush
-        - ripgrep
+  - if: target_platform != "win-arm64"
+    then:
+      - script:
+          interpreter: brush
+          content:
+            - rg --quiet '^#define LIBVNCSERVER_HAVE_SASL 1' "${LIBRARY_PREFIX:-$PREFIX}/include/rfb/rfbconfig.h"
+        requirements:
+          run:
+            - brush
+            - ripgrep
   - script:
       - pkg-config --exists --print-errors "libvncserver >= ${{ version }}" "libvncclient >= ${{ version }}"
     requirements:
